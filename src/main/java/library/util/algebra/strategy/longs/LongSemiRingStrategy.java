@@ -32,6 +32,28 @@ public interface LongSemiRingStrategy {
 	boolean equals(long a, long b);
 
 	/**
+	 * n * a = a + a + ... + a （n 回）を返す。
+	 *
+	 * 2 分累乗法による。n >= 0。
+	 * T(n) = O(log n)
+	 *
+	 * @param a スカラー倍される元
+	 * @param n 非負整数スカラー
+	 * @return n * a
+	 * @throws IllegalArgumentException n < 0 の場合
+	 */
+	default long scalarMul(long a, long n) {
+		if (n < 0) throw new IllegalArgumentException("n must be non-negative: " + n);
+		long result = zero();
+		while (n > 0) {
+			if ((n & 1) == 1) result = add(result, a);
+			a = add(a, a);
+			n >>= 1;
+		}
+		return result;
+	}
+
+	/**
 	 * 加法構造 (add, zero) をモノイド戦略として取り出す。
 	 *
 	 * <p>計算量: O(1)</p>
