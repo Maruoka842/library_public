@@ -10,10 +10,22 @@ import library.util.segtree.LazySegTreelonglong;
 import library.util.segtree.SegTreeFactory;
 import library.util.segtree.SegTreelong;
 /**
- * 
- * https://atcoder.jp/contests/abc363/submissions/72780962
+ * 部分的遡及可能 (partially retroactive) な最小値優先度付きキューです。
+ *
+ * <p>時刻 {@code 0, 1, ..., n-1} の操作列を管理します。
+ * 各時刻には「何もしない」「値の追加 (add)」「最小値の削除 (deleteMin)」の
+ * いずれか1つを割り当てられます。任意の時刻の操作を後から追加・取り消しでき、
+ * すべての操作を時刻順に実行した<em>後</em>の状態について、
+ * 最小値と、削除された値の総和を取得できます。
+ * 途中の時刻の状態は問い合わせできません。</p>
+ *
+ * <p>空のキューに対する deleteMin を扱うため、内部では時刻 {@code 0} より前に
+ * 値 {@code INF = Long.MAX_VALUE / 3} の番兵を {@code n} 個追加しています。
+ * そのため、追加する値は {@code INF} 未満にしてください。</p>
+ *
  */
 public class PartiallyRetroactivePriorityQueue {
+	//@see <a href="https://atcoder.jp/contests/abc363/submissions/72780962">使用例 (AtCoder ABC363)</a>
 	SegTreelong alives;
 	SegTreelong deads;
 	LazySegTreelonglong prefixSum;
@@ -39,7 +51,7 @@ public class PartiallyRetroactivePriorityQueue {
 
 	/**
 	 * 優先度付きキューを初期状態にクリアする。
-	 * O(N) (N はサイズ)
+	 * O(N log N) (N はサイズ)
 	 * // 未テスト
 	 */
 	public void clear() {

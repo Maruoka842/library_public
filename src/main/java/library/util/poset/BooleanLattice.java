@@ -1173,7 +1173,13 @@ public class BooleanLattice {
 		return revA;
 	}
 	
-	
+    /**
+     * ランクごとに集約した、2 つのブール束の直積上の Möbius 変換。
+     *
+     * <pre>{@code
+     * g(S, T) = Σ_{S'⊆S} Σ_{T'⊆T} (-1)^{|S\S'|+|T\T'|} f(S', T')
+     * }</pre>
+     */
 	public static long[][] rankedMoebius(long[][] a, long mod) {
 		long[][]revA=ArrayUtils.copy(a);
 		ArrayUtils.rotate180(revA);

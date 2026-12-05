@@ -1934,6 +1934,17 @@ public class ArrayUtils {
 		}
 		return b;
 	}
+	
+	public static long[] undoSuffixSum(long[] a) {
+	    long[] b = new long[a.length];
+	    for (int i = 0; i + 1 < a.length; ++i) {
+	        b[i] = a[i] - a[i + 1];
+	    }
+	    if (a.length > 0) {
+	        b[a.length - 1] = a[a.length - 1];
+	    }
+	    return b;
+	}
 
 	/**
 	 * 長さ a.length + 1 の累積後ろから和（suffix sum）を計算します。a.length番目の要素は0.0f。

@@ -171,4 +171,82 @@ public class GeneralizedSuffixTree {
 		int id = stringIdOfSuffix(v);
 		return id < 0 ? -1 : startPos[v] - stringStart[id];
 	}
+	
+	
+	/**
+	 * 入力文字列の全部分文字列(出現ごと、重複込み)を辞書順に並べたとき、各 ks[i] 番目(0-indexed)の出現を返す。
+	 * 同じ文字列の出現はどれを選んでもよい前提で、頂点 v の最初の suffix 位置 startPos[v] を使う。
+	 * ks は昇順に並べること。木を 1 回 DFS するだけで全クエリに答える。
+	 * 計算量: O(N + Q)。
+	 * @param ks 順位の配列(0-indexed、非減少、0 以上全部分文字列数未満)
+	 * @return 各順位の ((long) S 上の開始位置 << 32) | 長さ。toTriple で (文字列番号, 開始位置, 終了位置) に直せる
+	 */
+	// 未テスト
+	public long[] iterateSubstrings(long[] ks) {
+		int Q = ks.length;
+		long total = 0;
+		for (int i = 0; i < stringStart.length; i++) {
+			long len = (i + 1 < stringStart.length ? stringStart[i + 1] : S.length) - stringStart[i];
+			total += len * (len + 1) / 2;
+		}
+		for (int i = 0; i < Q; i++) {
+			if (ks[i] < 0 || ks[i] >= total) {
+				throw new IllegalArgumentException("Invalid k: " + ks[i]);
+			}
+			if (i > 0 && ks[i - 1] > ks[i]) {
+				throw new IllegalArgumentException("ks must be sorted in non-decreasing order");
+			}
+		}
+
+		long[] res = new long[Q];
+		// it[v] は、頂点 v の次に訪問する子を指す。子は辞書順(SA 順)に並んでいる。
+		int[] it = firstChild.clone();
+		int[] st = new int[N];
+		int sp = 0;
+		st[sp++] = 0;
+		int v = 0;
+		long base = 0, w = 0;
+
+		for (int qi = 0; qi < Q; qi++) {
+			long k = ks[qi];
+			// base: 現在の頂点 v に対応する区間の開始順位
+			// w:    現在の頂点 v が担当する部分文字列の出現数(辺の長さ × 部分木の suffix 数)。
+			//       同一 suffix による長さ 0 の辺では 0 になり、そのまま読み飛ばされる。
+			while (v != -1 && base + w <= k) {
+				base += w;
+				int nv = -1;
+				while (sp > 0) {
+					int t = st[sp - 1], u = it[t];
+					if (u == -1) sp--;
+					else {
+						it[t] = nextSibling[u];
+						st[sp++] = u;
+						nv = u;
+						break;
+					}
+				}
+				v = nv;
+				if (v != -1) {
+					w = (long) (rangeLCP[v] - rangeLCP[parent[v]]) * suffixCount[v];
+				}
+			}
+			int len = rangeLCP[parent[v]] + 1 + (int) ((k - base) / suffixCount[v]);
+			res[qi] = ((long) startPos[v] << 32) | len;
+		}
+		return res;
+	}
+
+	/**
+	 * iterateSubstrings の結果 1 要素を (入力文字列番号, 入力文字列内の開始位置, 終了位置) に直す。
+	 * 計算量: O(1)。
+	 * @param code iterateSubstrings が返した値
+	 * @return {入力文字列番号, 開始位置(0-indexed), 終了位置(開区間)}
+	 */
+	// 未テスト
+	public int[] toTriple(long code) {
+		int pos = (int) (code >>> 32), len = (int) code;
+		int id = stringId[pos];
+		int begin = pos - stringStart[id];
+		return new int[] {id, begin, begin + len};
+	}
 }

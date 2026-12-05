@@ -14,7 +14,7 @@ public class IntFoldableMultisetTreapTest {
     // 未テスト
     @Test
     void updatesAndCopy() {
-        var set = new IntFoldableMultisetTreap<Integer>((a, b) -> a + b, 0, key -> key);
+        var set = new IntFoldMultisetTreap<Integer>((a, b) -> a + b, 0, key -> key);
         assertTrue(set.isEmpty());
         assertEquals(0, set.allFold());
         assertNull(set.pollFirst());
@@ -61,7 +61,7 @@ public class IntFoldableMultisetTreapTest {
     // 未テスト
     @Test
     void longCountsAndOverflow() {
-        var set = new IntFoldableMultisetTreap<Integer>((a, b) -> a + b, 0, key -> 1);
+        var set = new IntFoldMultisetTreap<Integer>((a, b) -> a + b, 0, key -> 1);
         set.add(1, Long.MAX_VALUE - 2);
         set.add(2, 2);
         assertEquals(Long.MAX_VALUE, set.size());
@@ -92,7 +92,7 @@ public class IntFoldableMultisetTreapTest {
     // 未テスト
     @Test
     void noncommutativeFolds() {
-        var set = new IntFoldableMultisetTreap<Integer>(IntFoldableMultisetTreapTest::compose,
+        var set = new IntFoldMultisetTreap<Integer>(IntFoldableMultisetTreapTest::compose,
                 256, key -> (key << 8) | (key + 1));
         set.add(3, 2);
         set.add(1, 3);
@@ -117,7 +117,7 @@ public class IntFoldableMultisetTreapTest {
     // 未テスト
     @Test
     void mixedOperationsAgainstReference() {
-        var set = new IntFoldableMultisetTreap<Integer>(Comparator.reverseOrder(),
+        var set = new IntFoldMultisetTreap<Integer>(Comparator.reverseOrder(),
                 (a, b) -> a + b, 0, key -> key);
         TreeMap<Integer, Long> reference = new TreeMap<>(Comparator.reverseOrder());
         Random random = new Random(20261001);

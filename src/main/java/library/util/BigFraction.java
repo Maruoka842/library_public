@@ -17,6 +17,13 @@ public class BigFraction implements Comparable<BigFraction> {
 		this.denominator = BigInteger.valueOf(denominator);
 	}
 	
+	public BigInteger numerator() {
+		return numerator;
+	}
+	
+	public BigInteger denominator() {
+		return denominator;
+	}
 	
 	
 	public BigFraction(BigInteger numerator, BigInteger denominator) {

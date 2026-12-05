@@ -849,7 +849,7 @@ public class Tree extends Forest {
 	 * O(N log N)</p>
 	 * @return 構成したパス分解
 	 */
-	public PathDecomp pathDecomposition() {
+	public PathDecomp pathCover() {
 		//https://atcoder.jp/contests/abc453/submissions/74902766
 		IntArrayList leafs=new IntArrayList();
 		for (int i = 0; i < N; i++) {

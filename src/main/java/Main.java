@@ -1,20 +1,13 @@
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.Random;
 
 import library.tools.FastScanner;
 import library.tools.JavaToCpp;
 import library.tools.MergeFiles;
 import library.tools.MyPrintWriter;
 import library.util.ArrayUtils;
-import library.util.Fp;
-import library.util.algebra.strategy.longs.LongAddAbelianGroupStrategy;
-import library.util.fold.StaticPointAddRangeSum3D;
-import library.util.seq.GeneralizedSuffixTree;
-import library.util.seq.SuffixTree;
-import library.util.unionfind.LongEdgeValueUnionFind;
-import library.util.unionfind.VertexValueUnionFind;
-import library.util.unionfind.VertexValueUnionFindFactory;
+import library.util.graph.tree.MaxDynamicLaminarMatroid;
+import library.util.graph.tree.Tree;
 
 public class Main implements Runnable {
 
@@ -29,19 +22,16 @@ public class Main implements Runnable {
 		JavaToCpp.export();
 	}
 
-	Random rnd = new Random();
-	int N;
-	@java.lang.Override
+	java.util.SplittableRandom rnd = new java.util.SplittableRandom();
+
 	public void run() {
-		FastScanner sc = FastScanner.getInstance();
-		MyPrintWriter pw = MyPrintWriter.getInstance();
-		SuffixTree tree=new SuffixTree(null, null, null);
-		GeneralizedSuffixTree st;
+		FastScanner sc=FastScanner.getInstance();
+		MyPrintWriter pw=MyPrintWriter.getInstance();
+		pw.println(rnd.nextInt(500));
 	}
 	
-		
-
 	void tr(Object... objects) {
 		System.out.println(Arrays.deepToString(objects));
 	}
 }
+

@@ -25,7 +25,7 @@ public class MergeFilesCurrentMainCompileTest {
 	@Test
 	public void compiles(@TempDir Path tempDir) throws IOException {
 		Path output = tempDir.resolve("Main.java");
-		MergeFiles.export("Main", "solver/src/main/java/Main.java", output.toString());
+		MergeFiles.export("Main", "src/main/java/Main.java", output.toString());
 		assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null,
 				"--release", "21", "-d", tempDir.toString(), output.toString()));
 	}

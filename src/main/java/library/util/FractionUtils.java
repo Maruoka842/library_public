@@ -5,6 +5,41 @@ import java.util.Arrays;
 import library.util.collections.LongArrayList;
 
 public class FractionUtils {
+	
+	/**
+	 * {@code numerator / denominator} を含む Stern-Brocot 区間を、
+	 * 分母 {@code maxDenominator} の範囲で可能な限り狭める。
+	 *
+	 * <p>既約化した target 自身の分母が
+	 * {@code maxDenominator} 以下なら、
+	 * target 自身に対応するノードを返す。
+	 *
+	 * <p>そうでなければ、返されたノードについて
+	 *
+	 * <pre>
+	 * lowerBound()
+	 * upperBound()
+	 * </pre>
+	 *
+	 * はそれぞれ
+	 *
+	 * <pre>
+	 * max { p/q <= target | q <= maxDenominator }
+	 * min { p/q >= target | q <= maxDenominator }
+	 * </pre>
+	 *
+	 * となる。
+	 *
+	 * @param numerator target の分子
+	 * @param denominator target の分母
+	 * @param maxDenominator 分母の上限
+	 * @return target を含む限界まで狭めた Stern-Brocot 区間
+	 */
+	public static SternBrocotTreeNode boundedInterval(long numerator,
+			long denominator,
+			long maxDenominator){
+		return SternBrocotTreeNode.boundedInterval(numerator, denominator, maxDenominator);
+	}
 	/**
 	 *　返される配列 a は以下を満たす：
 	 * x / y = a0 + 1 / (a1 + 1 / (a2 + ... + 1 / ak))

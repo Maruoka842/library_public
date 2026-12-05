@@ -180,14 +180,6 @@ public class MoCursorValidatorTest {
 		MoCursorValidator.validate(cursor2, 2, 0);
 	}
 
-	@Test
-	public void testPolyEvalAtFrequencyValid() {
-		int[] a = {1, 2, 1, 1, 2, 3, 1, 2, 1};
-		PolyEvalAtFrequency cursor = new PolyEvalAtFrequency(a);
-		MoCursorValidator.validate(cursor, a.length, 0);
-		assertEquals(0, cursor.l());
-		assertEquals(0, cursor.r());
-	}
 
 	@Test
 	public void testBuggyCursorFailsValidation() {

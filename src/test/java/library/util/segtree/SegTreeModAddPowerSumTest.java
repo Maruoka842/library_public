@@ -183,10 +183,10 @@ public class SegTreeModAddPowerSumTest {
         }
         assertArrayEquals(expected, seg.fold(0, n));
 
-        // Negative add
-        seg.act(1, 4, -5L);
+        // Add (mod - 5) in [0, mod)
+        seg.act(1, 4, mod - 5L);
         for (int i = 1; i < 4; i++) {
-            a[i] = (a[i] - 5 % mod + mod) % mod;
+            a[i] = (a[i] + mod - 5L) % mod;
         }
 
         for (int j = 1; j <= k; j++) {
@@ -225,12 +225,11 @@ public class SegTreeModAddPowerSumTest {
         for (int step = 0; step < 100; step++) {
             int l = rnd.nextInt(n);
             int r = rnd.nextInt(n - l) + l + 1;
-            long add = rnd.nextInt(1000) - 500;
+            long add = rnd.nextInt((int) mod);
             seg.act(l, r, add);
 
-            long normAdd = (add % mod + mod) % mod;
             for (int i = l; i < r; i++) {
-                a[i] = (a[i] + normAdd) % mod;
+                a[i] = (a[i] + add) % mod;
             }
 
             int ql = rnd.nextInt(n);

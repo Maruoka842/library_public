@@ -59,6 +59,9 @@ public class WaveletMatrixOfSubTree {
 		return wm.countGreater(in[v], out[v], val);
 	}
 	
+	/**
+	 * 頂点 v の部分木(v 自身を含む)の重みを昇順に並べたときの k 番目 (0-indexed) の値を返す。
+	 */
 	public long quantile(int v, int k) {
 		//https://atcoder.jp/contests/abc239/submissions/74355334
 		return wm.quantile(in[v], out[v], k);

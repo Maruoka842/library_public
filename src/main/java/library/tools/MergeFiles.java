@@ -184,12 +184,11 @@ public class MergeFiles {
 	private static SourceSelection selectInputFiles(Path mainFile) throws IOException {
 		Path root = getProjectRoot();
 		List<Path> sourceFiles = new ArrayList<>();
-		for (Path sourceRoot : List.of(root.resolve("src/main/java"), root.resolve("src/main/java"))) {
-			try (var paths = Files.walk(sourceRoot)) {
-				paths.filter(Files::isRegularFile)
-						.filter(path -> path.toString().endsWith(".java"))
-						.forEach(sourceFiles::add);
-			}
+		Path sourceRoot = root.resolve("src/main/java");
+		try (var paths = Files.walk(sourceRoot)) {
+			paths.filter(Files::isRegularFile)
+					.filter(path -> path.toString().endsWith(".java"))
+					.forEach(sourceFiles::add);
 		}
 		Path normalizedMain = mainFile.toAbsolutePath().normalize();
 		if (!sourceFiles.contains(normalizedMain)) {
@@ -200,6 +199,7 @@ public class MergeFiles {
 		Map<Path, Set<String>> identifiersByFile = new HashMap<>();
 		Map<String, List<Path>> filesByTypeName = new HashMap<>();
 		Map<String, Set<Path>> sourcesByQualifiedName = new HashMap<>();
+		Map<Path, Set<String>> declaredQualifiedNamesByFile = new HashMap<>();
 		Map<Path, String> packageByFile = new HashMap<>();
 		Map<Path, Set<String>> importPrefixesByFile = new HashMap<>();
 		Map<Path, Set<String>> wildcardImportsByFile = new HashMap<>();
@@ -257,14 +257,38 @@ public class MergeFiles {
 			filesByTypeName.computeIfAbsent(baseName, k -> new ArrayList<>())
 					.add(sourceFile);
 			String sourcePackage = packageByFile.get(sourceFile);
-			sourcesByQualifiedName.computeIfAbsent(sourcePackage.isEmpty() ? baseName : sourcePackage + "." + baseName,
+			String baseQualifiedName = sourcePackage.isEmpty() ? baseName : sourcePackage + "." + baseName;
+			sourcesByQualifiedName.computeIfAbsent(baseQualifiedName,
 					k -> new LinkedHashSet<>()).add(sourceFile);
+			declaredQualifiedNamesByFile.computeIfAbsent(sourceFile, k -> new HashSet<>()).add(baseQualifiedName);
 			Matcher declarations = typeDeclaration.matcher(code);
 			while (declarations.find()) {
 				String name = declarations.group(1);
+				String qualifiedName = sourcePackage.isEmpty() ? name : sourcePackage + "." + name;
 				filesByTypeName.computeIfAbsent(name, k -> new ArrayList<>()).add(sourceFile);
-				sourcesByQualifiedName.computeIfAbsent(sourcePackage.isEmpty() ? name : sourcePackage + "." + name,
+				sourcesByQualifiedName.computeIfAbsent(qualifiedName,
 						k -> new LinkedHashSet<>()).add(sourceFile);
+				declaredQualifiedNamesByFile.computeIfAbsent(sourceFile, k -> new HashSet<>()).add(qualifiedName);
+			}
+		}
+		Set<String> mainDeclaredTypes = declaredQualifiedNamesByFile.getOrDefault(normalizedMain, Set.of());
+		Set<Path> shadowedFiles = new HashSet<>();
+		for (Path sourceFile : sourceFiles) {
+			if (sourceFile.equals(normalizedMain)) continue;
+			for (String qName : declaredQualifiedNamesByFile.getOrDefault(sourceFile, Set.of())) {
+				if (mainDeclaredTypes.contains(qName)) {
+					shadowedFiles.add(sourceFile);
+					break;
+				}
+			}
+		}
+		if (!shadowedFiles.isEmpty()) {
+			sourceFiles.removeAll(shadowedFiles);
+			for (List<Path> paths : filesByTypeName.values()) {
+				paths.removeAll(shadowedFiles);
+			}
+			for (Set<Path> paths : sourcesByQualifiedName.values()) {
+				paths.removeAll(shadowedFiles);
 			}
 		}
 		if (hasUnicodeEscape) {
@@ -556,15 +580,11 @@ public class MergeFiles {
 			launcher.getEnvironment().setCommentEnabled(false);
 		Path stage = stageSources(new ArrayList<>(selected));
 		try {
-			Path stagedSolverRoot = stage.resolve("src/main/java");
-			Path stagedLibraryRoot = stage.resolve("src/main/java");
-			if (Files.exists(stagedSolverRoot))
-				launcher.addInputResource(stagedSolverRoot.toString());
-			if (Files.exists(stagedLibraryRoot))
-				launcher.addInputResource(stagedLibraryRoot.toString());
+			Path stagedSourceRoot = stage.resolve("src/main/java");
+			if (Files.exists(stagedSourceRoot))
+				launcher.addInputResource(stagedSourceRoot.toString());
 			for (Path source : selected) {
-				if (!source.startsWith(getProjectRoot().resolve("src/main/java"))
-						&& !source.startsWith(getProjectRoot().resolve("src/main/java"))) {
+				if (!source.startsWith(getProjectRoot().resolve("src/main/java"))) {
 					Path relative = source.startsWith(getProjectRoot()) ? getProjectRoot().relativize(source)
 							: Path.of("external", source.getFileName().toString());
 					launcher.addInputResource(stage.resolve(relative).toString());

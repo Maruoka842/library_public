@@ -2944,7 +2944,7 @@ public class JavaToCppTest {
         String runOutput = new String(runProc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         int runExitCode = runProc.waitFor();
         assertEquals(0, runExitCode, "Execution failed:\n" + runOutput);
-        assertEquals("30\n", runOutput);
+        assertEquals("30\n", runOutput.replace("\r\n", "\n"));
     }
 
     @Test
@@ -4034,7 +4034,8 @@ public class JavaToCppTest {
 
         Process runProc = new ProcessBuilder(tempDir.resolve("Main").toString())
                 .redirectErrorStream(true).start();
-        String out = new String(runProc.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        String out = new String(runProc.getInputStream().readAllBytes(), StandardCharsets.UTF_8)
+                .replace("\r\n", "\n").trim();
         assertEquals(0, runProc.waitFor(), "Execution failed:\n" + out);
 
         String[] lines = out.split("\n");

@@ -11,13 +11,9 @@ public class ArrayOnQuotient {
 	int sqrtn;
 	public long[]data;// floor(n/i)が降順に並んでいる
 	public ArrayOnQuotient(long n) {
-		this.setN(n);
+		this.n = n;
 		sqrtn = (int)MathUtils.sqrt(n);
 		data=new long[2*sqrtn];
-	}
-	
-	public long n() {
-		return getN();
 	}
 	
 	/**
@@ -77,8 +73,13 @@ public class ArrayOnQuotient {
 	}
 
 	/**
-	 *  a[floor(v/i)] = Σ[k=floor(v/i)≤floor(v/i)] a[k]
-	 * @return
+	 * 商 q = floor(N/i) の形で表せる値全体について、累積和を取った新しい配列を返す。
+	 * <pre>
+	 * ret[q] = Σ[k ≤ q] a[k]    (k は floor(N/i) の形で表せる値のみを走る)
+	 * </pre>
+	 * 元の配列は変更しない。
+	 *
+	 * @return 累積和を格納した新しい ArrayOnQuotient
 	 */
 	public ArrayOnQuotient prefixSum() {
 		var ret=copy();
@@ -168,11 +169,4 @@ public class ArrayOnQuotient {
 		return n;
 	}
 
-	/**
-	 * @param n the n to set
-	 */
-	public void setN(long n) {
-		this.n = n;
-	}
-	
 }

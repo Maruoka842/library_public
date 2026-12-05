@@ -11,7 +11,7 @@ public class SegTreeMinPrefixSumTest {
     @Test
     public void testStateMergeAndToString() {
         assertEquals(0, SegTreeFactory.State.IDENTITY.sum);
-        assertEquals(Integer.MAX_VALUE, SegTreeFactory.State.IDENTITY.minOfPrefixSum);
+        assertEquals(Long.MAX_VALUE, SegTreeFactory.State.IDENTITY.minOfPrefixSum);
 
         SegTreeFactory.State s1 = new SegTreeFactory.State(2, 2);
         SegTreeFactory.State s2 = new SegTreeFactory.State(-5, -5);

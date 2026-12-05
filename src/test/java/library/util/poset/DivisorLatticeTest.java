@@ -3,6 +3,7 @@ package library.util.poset;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import java.util.Random;
+import library.util.collections.ArrayOnQuotient;
 
 public class DivisorLatticeTest {
 	@Test
@@ -57,6 +58,73 @@ public class DivisorLatticeTest {
 		assertArrayEquals(expectedLower, DivisorLattice.strictZetaFromZeta(lower, mod));
 		assertArrayEquals(expectedUpper, DivisorLattice.supsetStrictZetaFromZeta(upper, mod));
 	}
+
+    /**
+     * 未テスト。
+     * {@code F(A)=Σ f[j](A-A[1]δ)^j} を素朴な Dirichlet 畳み込みで評価した累積和と比較する。
+     * 計算量: {@code O(M^2 log M)}。
+     */
+    @Test
+    public void testPrefixSumOfTaylorAgainstNaiveConvolution() {
+        int[] sizes = {1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 63, 64, 65, 100,
+                127, 128, 129, 200, 257, 300, 511, 512, 513, 750, 1000};
+        long[] moduli = {2, 7, 101, 998244353L};
+        int caseId = 0;
+        for (long mod : moduli) {
+          for (int n : sizes) {
+            int degree = 31 - Integer.numberOfLeadingZeros(n);
+            long[] a = new long[n + 1];
+            long[] centered = new long[n + 1];
+            long[] f = new long[degree + 1];
+            for (int i = 1; i <= n; i++) {
+                a[i] = (13L * i + 17L * caseId + n) % mod;
+                if (i % 11 == 0) a[i] = 0;
+            }
+            centered[1] = 0;
+            for (int i = 2; i <= n; i++) centered[i] = a[i];
+            for (int j = 0; j <= degree; j++) f[j] = (19L * j + 23L * caseId + 3) % mod;
+
+            ArrayOnQuotient sumA = new ArrayOnQuotient(n);
+            long prefix = 0;
+            for (long d = 1; ; ) {
+                long x = n / d;
+                prefix = 0;
+                for (int i = 1; i <= x; i++) prefix = (prefix + a[i]) % mod;
+                sumA.setByQuotient(x, prefix);
+                if (x == 1) break;
+                d = n / x + 1;
+            }
+
+            long[] expected = new long[n + 1];
+            long[] power = new long[n + 1];
+            power[1] = 1;
+            for (int j = 0; j <= degree; j++) {
+                for (int x = 1; x <= n; x++) {
+                    expected[x] = (expected[x] + f[j] * power[x]) % mod;
+                }
+                if (j < degree) {
+                    long[] next = new long[n + 1];
+                    for (int x = 1; x <= n; x++) {
+                        for (int y = 1; x * y <= n; y++) {
+                            next[x * y] = (next[x * y] + power[x] * centered[y]) % mod;
+                        }
+                    }
+                    power = next;
+                }
+            }
+            for (int x = 1; x <= n; x++) expected[x] = (expected[x] + expected[x - 1]) % mod;
+
+            ArrayOnQuotient actual = DivisorLattice.prefixSumOfTaylor(sumA, f, mod);
+            for (long d = 1; ; ) {
+                long x = n / d;
+                assertEquals(expected[(int) x], actual.getByQuotient(x), "n=" + n + ", x=" + x);
+                if (x == 1) break;
+                d = n / x + 1;
+            }
+            caseId++;
+          }
+        }
+    }
 
     private static long[] naiveGcdConvolutionOrdered(long[] a, long[] b) {
         int n = a.length;

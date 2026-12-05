@@ -2129,12 +2129,16 @@ public final class JavaToCpp {
                 }
                 // Java の int << n は n を mod 32 するが C++ の int << n (n>=32) は UB。
                 // 左辺が int 型かつ SL/SR のとき、左辺を (unsigned int) へキャストして安全にする。
+                CtExpression<?> lhs = binary.getLeftHandOperand();
+                CtTypeReference<?> lhsType = !lhs.getTypeCasts().isEmpty()
+                        ? lhs.getTypeCasts().get(lhs.getTypeCasts().size() - 1)
+                        : lhs.getType();
                 if ((binary.getKind() == spoon.reflect.code.BinaryOperatorKind.SL
                         || binary.getKind() == spoon.reflect.code.BinaryOperatorKind.SR)
-                        && binary.getLeftHandOperand().getType() != null
-                        && binary.getLeftHandOperand().getType().getQualifiedName().equals("int")) {
+                        && lhsType != null
+                        && lhsType.getQualifiedName().equals("int")) {
                     String op = binary.getKind() == spoon.reflect.code.BinaryOperatorKind.SL ? "<<" : ">>";
-                    return "(int)((unsigned int)(" + expr(binary.getLeftHandOperand()) + ") " + op + " "
+                    return "(int)((unsigned int)(" + expr(lhs) + ") " + op + " "
                             + expr(binary.getRightHandOperand()) + ")";
                 }
                 return "(" + expr(binary.getLeftHandOperand()) + " " + binarySymbol(binary.getKind()) + " "
@@ -2352,6 +2356,27 @@ public final class JavaToCpp {
             }
             if ((qualified.equals("java.util.Set") || simpleTargetName(i.getTarget()).equals("Set")) && (name.equals("of") || name.equals("copyOf"))) {
                 return (name.equals("of") ? "jsetOf" : "JSet") + arguments(i.getArguments());
+            }
+            if ((qualified.equals("java.util.Collections") || simpleTargetName(i.getTarget()).equals("Collections"))
+                    && i.getArguments().isEmpty()
+                    && (name.equals("emptyList") || name.equals("emptySet") || name.equals("emptyMap"))) {
+                List<CtTypeReference<?>> typeArgs = i.getExecutable().getActualTypeArguments();
+                if (typeArgs.isEmpty() && i.getType() != null && !i.getType().getActualTypeArguments().isEmpty()) {
+                    typeArgs = i.getType().getActualTypeArguments();
+                }
+                if (typeArgs.isEmpty()) {
+                    CtTypeReference<?> expected = getExpectedType(i);
+                    if (expected != null && !expected.getActualTypeArguments().isEmpty()) {
+                        typeArgs = expected.getActualTypeArguments();
+                    }
+                }
+                if (name.equals("emptyMap")) {
+                    String kType = typeArgs.size() >= 1 ? type(typeArgs.get(0)) : "JObject";
+                    String vType = typeArgs.size() >= 2 ? type(typeArgs.get(1)) : "JObject";
+                    return "JCollections::emptyMap<" + kType + ", " + vType + ">()";
+                }
+                String elemType = !typeArgs.isEmpty() ? type(typeArgs.get(0)) : "JObject";
+                return "JCollections::" + name + "<" + elemType + ">()";
             }
             if ((qualified.equals("java.util.Map") || simpleTargetName(i.getTarget()).equals("Map")) && (name.equals("copyOf"))) {
                 return "JMap" + arguments(i.getArguments());
@@ -2943,7 +2968,7 @@ public final class JavaToCpp {
         private String constructor(CtConstructorCall<?> c) {
             String q = c.getType().getQualifiedName();
             String simple = simpleName(c.getType().getSimpleName());
-            if (q.equals("java.util.Comparator") && c.getArguments().isEmpty()) {
+            if (!(c instanceof CtNewClass<?>) && q.equals("java.util.Comparator") && c.getArguments().isEmpty()) {
                 CtTypeReference<?> comparatorType = c.getType();
                 if (comparatorType.getActualTypeArguments().isEmpty()) {
                     CtTypeReference<?> expectedType = getExpectedType(c);

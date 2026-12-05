@@ -40,7 +40,7 @@ public class LongFoldableMultisetTreapTest {
                 return a * n;
             }
         };
-        var set = new LongFoldableMultisetTreap(strategy);
+        var set = new LongFoldMultisetTreap(strategy);
         long count = 1_000_000_000_000L;
         set.add(3, count);
         assertEquals(3 * count, set.allFold());
@@ -62,7 +62,7 @@ public class LongFoldableMultisetTreapTest {
         assertEquals(5, calls[1]);
         assertEquals(6, copy.foldByIndex(0, 2));
         assertEquals(6, calls[1]);
-        var reverse = new LongFoldableMultisetTreap((a, b) -> Long.compare(b, a), strategy);
+        var reverse = new LongFoldMultisetTreap((a, b) -> Long.compare(b, a), strategy);
         reverse.add(5, count);
         assertEquals(5 * count, reverse.allFold());
         assertEquals(7, calls[1]);
@@ -87,7 +87,7 @@ public class LongFoldableMultisetTreapTest {
                 return Math.min(a, b);
             }
         };
-        var set = new LongFoldableMultisetTreap(strategy);
+        var set = new LongFoldMultisetTreap(strategy);
         assertEquals(Long.MAX_VALUE, set.allFold());
         set.add(7, 3);
         set.add(-2, 2);
@@ -98,21 +98,21 @@ public class LongFoldableMultisetTreapTest {
         set.remove(-2, 2);
         assertEquals(7, set.allFold());
         assertEquals(-2, copy.allFold());
-        var reverse = new LongFoldableMultisetTreap((a, b) -> Long.compare(b, a), strategy);
+        var reverse = new LongFoldMultisetTreap((a, b) -> Long.compare(b, a), strategy);
         reverse.add(7, 3);
         reverse.add(-2, 2);
         assertEquals(7, reverse.foldByIndex(0, 3));
         assertEquals(-2, reverse.foldByIndex(3, 5));
         assertEquals(-2, reverse.allFold());
-        assertThrows(NullPointerException.class, () -> new LongFoldableMultisetTreap((LongMonoidStrategy) null));
-        assertThrows(NullPointerException.class, () -> new LongFoldableMultisetTreap(null, (LongMonoidStrategy) null));
+        assertThrows(NullPointerException.class, () -> new LongFoldMultisetTreap((LongMonoidStrategy) null));
+        assertThrows(NullPointerException.class, () -> new LongFoldMultisetTreap(null, (LongMonoidStrategy) null));
     }
 
     /** 基本操作・コピー・不正な個数を検証する。計算量 O(1)。 */
     // 未テスト
     @Test
     void updatesAndCopy() {
-        var set = new LongFoldableMultisetTreap(Long::sum, 0);
+        var set = new LongFoldMultisetTreap(Long::sum, 0);
         assertTrue(set.isEmpty());
         assertEquals(0, set.allFold());
         assertNull(set.pollFirst());
@@ -145,7 +145,7 @@ public class LongFoldableMultisetTreapTest {
         assertThrows(IndexOutOfBoundsException.class, () -> set.foldByIndex(-1, 1));
         assertThrows(IndexOutOfBoundsException.class, () -> set.foldByIndex(1, 0));
         assertThrows(IndexOutOfBoundsException.class, () -> set.foldByIndex(0, 2));
-        assertThrows(NullPointerException.class, () -> new LongFoldableMultisetTreap(null, 0));
+        assertThrows(NullPointerException.class, () -> new LongFoldMultisetTreap(null, 0));
         assertEquals(1, set.size());
         assertEquals(3, set.allFold());
         set.clear();
@@ -159,7 +159,7 @@ public class LongFoldableMultisetTreapTest {
     // 未テスト
     @Test
     void longCountsAndOverflow() {
-        var set = new LongFoldableMultisetTreap(Long::sum, 0);
+        var set = new LongFoldMultisetTreap(Long::sum, 0);
         set.add(0, Long.MAX_VALUE - 2);
         set.add(1, 2);
         assertEquals(Long.MAX_VALUE, set.size());
@@ -183,7 +183,7 @@ public class LongFoldableMultisetTreapTest {
     // 未テスト
     @Test
     void extremeKeys() {
-        var set = new LongFoldableMultisetTreap(Long::sum, 0);
+        var set = new LongFoldMultisetTreap(Long::sum, 0);
         set.add(Long.MAX_VALUE, 2);
         set.add(Long.MIN_VALUE, 3);
         set.add(0);
@@ -200,7 +200,7 @@ public class LongFoldableMultisetTreapTest {
         assertEquals(Long.MIN_VALUE, set.fold(Long.MIN_VALUE, Long.MAX_VALUE));
         assertEquals(-1, set.foldByIndex(2, 5));
         assertEquals(Long.MIN_VALUE, set.entryList().get(0).key);
-        var reverse = new LongFoldableMultisetTreap((a, b) -> Long.compare(b, a),
+        var reverse = new LongFoldMultisetTreap((a, b) -> Long.compare(b, a),
                 Long::sum, 0);
         reverse.add(Long.MIN_VALUE);
         reverse.add(Long.MAX_VALUE);
@@ -223,7 +223,7 @@ public class LongFoldableMultisetTreapTest {
     // 未テスト
     @Test
     void noncommutativeFolds() {
-        var set = new LongFoldableMultisetTreap(LongFoldableMultisetTreapTest::compose,
+        var set = new LongFoldMultisetTreap(LongFoldableMultisetTreapTest::compose,
                 256);
         set.add(772, 2);
         set.add(258, 3);
@@ -248,7 +248,7 @@ public class LongFoldableMultisetTreapTest {
     // 未テスト
     @Test
     void mixedOperationsAgainstReference() {
-        var set = new LongFoldableMultisetTreap((a, b) -> Long.compare(b, a),
+        var set = new LongFoldMultisetTreap((a, b) -> Long.compare(b, a),
                 (a, b) -> a + b, 0);
         TreeMap<Long, Long> reference = new TreeMap<>(Comparator.reverseOrder());
         Random random = new Random(20261001);

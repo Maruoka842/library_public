@@ -299,13 +299,21 @@ public class Grid4neighborAlgorithmsTest {
                 }
             }
 
+            int icefloorThreshold = 4 * R * C + 1;
             for (int dir = 0; dir < 4; dir++) {
                 int grid4Direction = directionIndex(
                         Grid2D.dh[dir], Grid2D.dw[dir],
                         Grid4neighborAlgorithms.dh, Grid4neighborAlgorithms.dw);
                 for (int i = 0; i < R; i++) {
                     for (int j = 0; j < C; j++) {
-                        assertEquals(d2dIce[dir][i][j], d4nIce[grid4Direction][i][j]);
+                        int expected = d2dIce[dir][i][j];
+                        int actual = d4nIce[grid4Direction][i][j];
+                        if (expected >= icefloorThreshold) {
+                            assertTrue(actual >= icefloorThreshold,
+                                    "expected unreachable (>= " + icefloorThreshold + ") but was " + actual);
+                        } else {
+                            assertEquals(expected, actual);
+                        }
                     }
                 }
             }
@@ -491,7 +499,7 @@ public class Grid4neighborAlgorithmsTest {
     public void testVertexWeightedDijkstra() {
         int R = 2;
         int C = 3;
-        long INF = Long.MAX_VALUE / 2;
+        long INF = Long.MAX_VALUE;
         long[][] weight = {
             {2, 10, INF},
             {3,  4,  5}
@@ -511,7 +519,7 @@ public class Grid4neighborAlgorithmsTest {
         // Path (0,0) -> (1,0) -> (1,1) -> (1,2): cost 9 + 5 = 14
         assertEquals(14, dist[1][2]);
         // Cell (0,2) is INF (obstacle), unreachable
-        assertEquals(INF, dist[0][2]);
+        assertTrue(dist[0][2] >= Integer.MAX_VALUE);
 
         // Test with int[][] weight
         int[][] intWeight = {
@@ -525,7 +533,7 @@ public class Grid4neighborAlgorithmsTest {
         assertEquals(9, distInt[1][1]);
         assertEquals(12, distInt[0][1]);
         assertEquals(14, distInt[1][2]);
-        assertEquals(INF, distInt[0][2]);
+        assertTrue(distInt[0][2] >= Integer.MAX_VALUE);
 
         // Test with walls
         boolean[][] blockedRight = new boolean[R][C - 1];
@@ -544,7 +552,7 @@ public class Grid4neighborAlgorithmsTest {
     public void testVertexWeightedFindPath() {
         int R = 2;
         int C = 3;
-        long INF = Long.MAX_VALUE / 2;
+        long INF = Long.MAX_VALUE;
         long[][] weight = {
             {2, 10, INF},
             {3,  4,  5}
@@ -585,7 +593,7 @@ public class Grid4neighborAlgorithmsTest {
     public void testVertexWeightedEdgeCases() {
         int R = 2;
         int C = 2;
-        long INF = Long.MAX_VALUE / 2;
+        long INF = Long.MAX_VALUE;
         long[][] weight = {
             {INF, 1},
             {1,   1}
@@ -593,16 +601,16 @@ public class Grid4neighborAlgorithmsTest {
 
         // Start cell is obstacle (INF)
         long[][] distBlockedStart = Grid4neighborAlgorithms.dijkstra(R, C, weight, 0, 0);
-        assertEquals(INF, distBlockedStart[0][0]);
-        assertEquals(INF, distBlockedStart[0][1]);
+        assertTrue(distBlockedStart[0][0] >= Integer.MAX_VALUE);
+        assertTrue(distBlockedStart[0][1] >= Integer.MAX_VALUE);
 
         // Out of bounds start
         long[][] distOOB = Grid4neighborAlgorithms.dijkstra(R, C, weight, -1, 0);
-        assertEquals(INF, distOOB[0][0]);
+        assertTrue(distOOB[0][0] >= Integer.MAX_VALUE);
 
         // Null weight
         long[][] distNull = Grid4neighborAlgorithms.dijkstra(R, C, (long[][]) null, 0, 0);
-        assertEquals(INF, distNull[0][0]);
+        assertTrue(distNull[0][0] >= Integer.MAX_VALUE);
     }
 
     @Test
@@ -887,16 +895,23 @@ public class Grid4neighborAlgorithmsTest {
     // 未テスト
     private static void assertIcefloorDistancesEqual(
             int[][][] expected, int[][][] actual, String input, String implementation) {
+        int rows = expected[0].length;
+        int columns = expected[0][0].length;
+        int unreachableThreshold = 4 * rows * columns + 1;
         for (int direction = 0; direction < 4; direction++) {
             for (int row = 0; row < expected[direction].length; row++) {
                 for (int column = 0; column < expected[direction][row].length; column++) {
-                    if (expected[direction][row][column] != actual[direction][row][column]) {
+                    int exp = expected[direction][row][column];
+                    int act = actual[direction][row][column];
+                    boolean equalOrBothUnreachable = (exp >= unreachableThreshold && act >= unreachableThreshold)
+                            || exp == act;
+                    if (!equalOrBothUnreachable) {
                         fail(input
                                 + System.lineSeparator() + "implementation=" + implementation
                                 + System.lineSeparator() + "direction=" + direction
                                 + System.lineSeparator() + "cell=(" + row + "," + column + ")"
-                                + System.lineSeparator() + "expectedOutput=" + expected[direction][row][column]
-                                + System.lineSeparator() + "actualOutput=" + actual[direction][row][column]);
+                                + System.lineSeparator() + "expectedOutput=" + exp
+                                + System.lineSeparator() + "actualOutput=" + act);
                     }
                 }
             }

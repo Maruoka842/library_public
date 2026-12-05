@@ -1497,6 +1497,28 @@ public class DivisorLattice {
     	}
     }
     
+    /**
+     * 数論的関数 a のディリクレ逆元 b(a * b = δ) の累積和を求めます。
+     *
+     * <p>N = {@code sumA.getN()} とし、x ∈ {⌊N/k⌋ : 1 ≤ k ≤ N} について、
+     * 入力 {@code sumA} は A(x) = Σ[n=1..x] a(n) を保持しているものとします。
+     * このとき、戻り値は B(x) = Σ[n=1..x] b(n) を同じ x について保持します。
+     * ここで b は次を満たす関数で、δ(1) = 1、δ(n) = 0 (n ≥ 2) です。
+     * <pre>
+     * Σ[xy=n] a(x) b(y) = δ(n)    (n ≥ 1)
+     * </pre>
+     * 計算はすべて mod を法として行い、戻り値の各要素は [0, mod) の範囲です。
+     *
+     * <p>a(1) = {@code sumA.getByQuotient(1)} は mod を法として可逆である必要があります。
+     *
+     * <p><b>注意:</b> 引数 {@code sumA} は破壊的に変更されます。
+     * 呼び出し後の各要素は、元の値に a(1) の逆元を掛けて mod で割った余りになります。
+     * 元の値が必要な場合は、事前にコピーしてください。
+     * 時間 O(N^{3/4})、空間 O(√N) 
+     * @param sumA a の累積和 A(⌊N/k⌋) (各要素は [0, mod))。呼び出しにより内容が書き換わります。
+     * @param mod  法 (素数)
+     * @return b = a^(-1) の累積和 B(⌊N/k⌋) mod {@code mod}。N は {@code sumA} と同じです。
+     */
     public static ArrayOnQuotient prefixSumOfInv(ArrayOnQuotient sumA, long mod) {
     	//https://atcoder.jp/contests/abc239/submissions/74378739
     	//https://judge.yosupo.jp/problem/dirichlet_inverse_and_prefix_sums
@@ -1518,14 +1540,14 @@ public class DivisorLattice {
     	// ∑[i=1..x] a(i) が必要。
     	
     	
-    	long n=sumA.n();
+    	long n=sumA.getN();
     	
     	long a1 = sumA.getByQuotient(1);
     	long ia1 = MathUtils.modInv(a1, mod);
     	for (var range:Itertools.floorRange(n)) {
     		sumA.setByQuotient(range.quotient(), sumA.getByQuotient(range.quotient()) * ia1 % mod);
     	}
-	int sqrtn = (int)MathUtils.sqrt(sumA.n());
+    	int sqrtn = (int)MathUtils.sqrt(sumA.getN());
     	int threshold = (int) (n / (sqrtn + 1));
     	long[] a = sumA.rawArray();
     	long[] b = new long[a.length];
@@ -1540,7 +1562,6 @@ public class DivisorLattice {
             	lower = Math.max(lower, 2);
             	if (lower <= upper) {
             		long u = b[(int)(p <= threshold ? (b.length - p) : (n / p - 1))];//sumB.getByQuotient(p)
-//            		long v = sumA.getByQuotient(upper) - sumA.getByQuotient(lower - 1);
             		long v = a[(int)(upper <= threshold ? (a.length - upper) : (n / upper - 1))] - a[(int)(lower - 1 <= threshold ? (a.length - lower + 1) : (n / (lower - 1) - 1))];
             		sum = (sum - u * v) % mod;
             	}
@@ -1550,7 +1571,6 @@ public class DivisorLattice {
                 sum += mod;
             }
             b[(int)(q <= threshold ? (b.length - q) : (n / q - 1))] = sum;
-//            sumB.setByQuotient(q, sum);
             if (n == q) break;
         }
     	for (int i = 0; i < b.length; i++) {
@@ -1560,6 +1580,263 @@ public class DivisorLattice {
     	sumB.data = b;
     	return sumB;
     }
+    
+    
+    
+    /**
+     * C = A * B（ディリクレ畳み込み）の累積和を mod で求める。
+     * sumA と sumB は同じ n に対する累積和で、各値は [0, mod) とする。
+     * 入力配列は変更しない。
+     */
+    public static ArrayOnQuotient prefixSumOfConvolution(ArrayOnQuotient sumA, ArrayOnQuotient sumB, long mod) {
+        long n = sumA.getN();
+        if (((n <= 0) || (sumB.getN() != n)) || (mod <= 0)) {
+            throw new java.lang.IllegalArgumentException("同じ正の n と正の mod が必要です");
+        }
+        long sqrtN = MathUtils.sqrt(n);
+        // K = floor(cbrt(n))。立方を直接計算しない。
+        long lo = 1;
+        long hi = sqrtN + 1;
+        while ((hi - lo) > 1) {
+            long mid = lo + ((hi - lo) / 2);
+            if (mid <= ((n / mid) / mid)) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        long cutoffLong = lo * lo;
+        if (cutoffLong >= java.lang.Integer.MAX_VALUE) {
+            throw new java.lang.IllegalArgumentException("K^2 + 1 が Java の配列長の上限を超えます");
+        }
+        int k = ((int) (lo));
+        int cutoff = ((int) (cutoffLong));
+        int root = ((int) (sqrtN));
+        long[] ap = sumA.rawArray();
+        long[] bp = sumB.rawArray();
+        long[] a = new long[root + 1];
+        long[] b = new long[root + 1];
+        // sqrt(n) 以下の係数を累積和の差分で復元する。
+        long prevA = 0;
+        long prevB = 0;
+        for (int i = 1; i <= root; i++) {
+            int idx = sumA.idFromQuotient(i);
+            long currA = ap[idx];
+            long currB = bp[idx];
+            a[i] = currA - prevA;
+            b[i] = currB - prevB;
+            if (a[i] < 0) {
+                a[i] += mod;
+            }
+            if (b[i] < 0) {
+                b[i] += mod;
+            }
+            prevA = currA;
+            prevB = currB;
+        }
+
+        var sumC = new ArrayOnQuotient(n);
+
+        // i, j <= K の寄与を、積の範囲 [0, cutoff] をブロックに区切って集計する。
+        // 累積和 p[x] は x が商の値 (floor(n/d)) のときだけ sumC に保存する。
+        final int BLOCK = 1 << 20;
+        final int blockSize = Math.min(BLOCK, cutoff + 1);
+        long[] blk = new long[blockSize];
+        long run = 0;
+        long nextX = 1; // 次に保存すべき商 x（昇順）。x=1 は常に商。
+        for (int L = 0; L <= cutoff; L += blockSize) {
+            int R = Math.min(cutoff + 1, L + blockSize); // [L, R)
+            java.util.Arrays.fill(blk, 0, R - L, 0L);
+            for (int i = 1; i <= k; i++) {
+                int jlo = Math.max(1, (L + i - 1) / i);
+                int jhi = Math.min(k, (R - 1) / i);
+                long ai = a[i];
+                for (int j = jlo; j <= jhi; j++) {
+                    int pos = i * j - L;
+                    blk[pos] = (blk[pos] + ai * b[j]) % mod;
+                }
+            }
+            for (int t = L; t < R; t++) {
+                run += blk[t - L];
+                if (run >= mod) {
+                    run -= mod;
+                }
+                if (t == nextX) {
+                    sumC.setByQuotient(t, run);
+                    // 次に大きい商。x = n のときは終端。
+                    nextX = (t >= n) ? Long.MAX_VALUE : n / (n / (t + 1L));
+                }
+            }
+        }
+
+        int kIdx = sumA.idFromQuotient(k);
+        long aAtK = ap[kIdx];
+        long bAtK = bp[kIdx];
+        for (long d = 1; ;) {
+            long x = n / d;
+            long total;
+            if (x <= cutoff) {
+                total = sumC.getByQuotient(x); // i, j <= K の寄与（上で保存済み）
+                // 片方の添字が K を超える項だけを加える。
+                int limit = ((int) (x / (k + 1L)));
+                for (int i = 1; i <= limit; i++) {
+                    int idx = sumA.idFromQuotient(x / i);
+                    long tailA = ap[idx] - aAtK;
+                    long tailB = bp[idx] - bAtK;
+                    if (tailA < 0) {
+                        tailA += mod;
+                    }
+                    if (tailB < 0) {
+                        tailB += mod;
+                    }
+                    total = (total + (a[i] * tailB)) % mod;
+                    total = (total + (b[i] * tailA)) % mod;
+                }
+            } else {
+                int r = ((int) (MathUtils.sqrt(x)));
+                int rIdx = sumA.idFromQuotient(r);
+                // 双曲線法：二重計上する長方形の寄与を先に引く。
+                total = (-(ap[rIdx] * bp[rIdx])) % mod;
+                if (total < 0) {
+                    total += mod;
+                }
+                for (int i = 1; i <= r; i++) {
+                    int idx = sumA.idFromQuotient(x / i);
+                    total = (total + (a[i] * bp[idx])) % mod;
+                    total = (total + (b[i] * ap[idx])) % mod;
+                }
+            }
+            sumC.setByQuotient(x, total);
+            if (x == 1) {
+                break;
+            }
+            d = (n / x) + 1;
+        }
+        return sumC;
+    }
+
+    /**
+     * 未テスト。
+     * {@code f[j] = F^(j)(a)/j!} とし、{@code A(1)=a}、{@code A-aδ = S+T}
+     * を添字範囲 {@code 2..floor(M^(1/4))} とその外側に分ける。
+     * {@code T^4=0 (n<=M)} より
+     * {@code F(A)=Σ_(r=0..3) T^r * Σ_(j=0..L-r) C(j+r,r) f[j+r] S^j},
+     * {@code L=floor(log2 M)}。戻り値はこの Dirichlet 級数の累積和を
+     * {@code x=floor(M/d)} 上に保持する。全演算は {@code mod} を法とする。
+     *
+     * <p>時間計算量: {@code O(M^(2/3) log M)}、追加領域: {@code O(M^(5/8)+sqrt(M))}。
+     *
+     * @param sumA {@code A(n)} の累積和 {@code Σ_(i<=n) A[i]} を商集合上に保持する配列
+     * @param f {@code f[j]=F^(j)(A[1])/j!} の係数列（長さ {@code floor(log2 M)+1} 以上）
+     * @param mod {@code 1<=mod<=3_000_000_000}。{@code sumA} と {@code f} の値は {@code [0,mod)}
+     * @return {@code F(A)} の累積和を同じ商集合上に保持する配列
+     * @throws IllegalArgumentException {@code M<=0}、法が正でない、または配列長が不足する場合
+     */
+    public static ArrayOnQuotient prefixSumOfTaylor(ArrayOnQuotient sumA, long[] f, long mod) {
+        long n = sumA.getN();
+        if (n <= 0 || mod <= 0 || mod > 3_000_000_000L) throw new IllegalArgumentException();
+        int degree = 63 - Long.numberOfLeadingZeros(n);
+        if (f.length <= degree) throw new IllegalArgumentException("Taylor係数が不足しています");
+
+        int k = (int) Math.floor(Math.sqrt(Math.sqrt(n)));
+        while (k + 1 <= n / (k + 1) / (k + 1) / (k + 1)) k++;
+        while (k > n / k / k / k) k--;
+        long denseLimitLong = (long) Math.floor(Math.pow(n, 5.0 / 8.0));
+        if (denseLimitLong >= Integer.MAX_VALUE) throw new IllegalArgumentException("密計算範囲が配列長の上限を超えます");
+        int denseLimit = (int) denseLimitLong;
+        int root = (int) Math.sqrt(n);
+        long a1 = sumA.getByQuotient(1);
+        long[] aSmall = new long[Math.min(k, root) + 1];
+        long prev = a1;
+        for (int i = 2; i < aSmall.length; i++) {
+            long cur = sumA.getByQuotient(i);
+            aSmall[i] = cur - prev;
+            if (aSmall[i] < 0) aSmall[i] += mod;
+            prev = cur;
+        }
+
+        ArrayOnQuotient[] g = new ArrayOnQuotient[4];
+        for (int r = 0; r < 4; r++) g[r] = new ArrayOnQuotient(n);
+        long[] prevDenseCoefficients = new long[denseLimit + 1];
+        prevDenseCoefficients[1] = 1;
+        ArrayOnQuotient prevPower = new ArrayOnQuotient(n);
+        for (long d = 1; ; ) {
+            long x = n / d;
+            prevPower.setByQuotient(x, 1);
+            if (x == 1) break;
+            d = n / x + 1;
+        }
+
+        for (int j = 0; j <= degree; j++) {
+            for (int r = 0; r < 4 && j + r <= degree; r++) {
+                long choose = 1;
+                for (int t = 1; t <= r; t++) choose = choose * (j + t) / t;
+                long coef = f[j + r] * choose % mod;
+                for (long d = 1; ; ) {
+                    long x = n / d;
+                    long value = prevPower.getByQuotient(x);
+                    g[r].setByQuotient(x, (g[r].getByQuotient(x) + coef * value) % mod);
+                    if (x == 1) break;
+                    d = n / x + 1;
+                }
+            }
+            if (j == degree) break;
+
+            long[] denseCoefficients = new long[denseLimit + 1];
+            for (int i = 2; i <= k && i <= denseLimit; i++) {
+                long ai = aSmall[i];
+                if (ai == 0) continue;
+                for (int m = 1; m <= denseLimit / i; m++) {
+                    denseCoefficients[i * m] = (denseCoefficients[i * m] + ai * prevDenseCoefficients[m]) % mod;
+                }
+            }
+            long[] densePrefix = denseCoefficients.clone();
+            for (int i = 1; i <= denseLimit; i++) densePrefix[i] = (densePrefix[i] + densePrefix[i - 1]) % mod;
+
+            ArrayOnQuotient power = new ArrayOnQuotient(n);
+            for (long d = 1; ; ) {
+                long x = n / d;
+                long value;
+                if (x <= denseLimit) {
+                    value = densePrefix[(int) x];
+                } else {
+                    value = 0;
+                    for (int i = 2; i <= k && i <= x; i++) {
+                        value = (value + aSmall[i] * prevPower.getByQuotient(x / i)) % mod;
+                    }
+                }
+                power.setByQuotient(x, value);
+                if (x == 1) break;
+                d = n / x + 1;
+            }
+            prevDenseCoefficients = denseCoefficients;
+            prevPower = power;
+        }
+
+        ArrayOnQuotient t = sumA.copy();
+        for (long d = 1; ; ) {
+            long x = n / d;
+            long smallPrefix = 0;
+            for (int i = 2; i < aSmall.length && i <= x; i++) smallPrefix = (smallPrefix + aSmall[i]) % mod;
+            long value = t.getByQuotient(x) - a1 - smallPrefix;
+            value %= mod;
+            if (value < 0) value += mod;
+            t.setByQuotient(x, value);
+            if (x == 1) break;
+            d = n / x + 1;
+        }
+        ArrayOnQuotient result = g[3];
+        for (int r = 2; r >= 0; r--) {
+            result = prefixSumOfConvolution(t, result, mod);
+            for (int i = 0; i < result.rawArray().length; i++) {
+                result.rawArray()[i] = (result.rawArray()[i] + g[r].rawArray()[i]) % mod;
+            }
+        }
+        return result;
+    }
+
+    
+    
     
     static void tr(Object...objects) {System.out.println(Arrays.deepToString(objects));}
     

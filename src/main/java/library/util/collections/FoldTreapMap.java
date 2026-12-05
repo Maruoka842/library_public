@@ -528,19 +528,6 @@ public class FoldTreapMap<T> {
 	// ============================================================
 
 	/**
-	 * モノイドの二項演算を適用します。
-	 *
-	 * @param a 左辺値
-	 * @param b 右辺値
-	 * @return 演算結果
-	 * @complexity O(1)
-	 */
-	// 未テスト
-	public T apply(T a, T b) {
-		return op.apply(a, b);
-	}
-
-	/**
 	 * 全要素を key 昇順に fold する。
 	 *
 	 * @return モノイドの総積

@@ -6,8 +6,202 @@ import java.util.Collections;
 
 import library.util.segtree.SegTreeFactory;
 import library.util.seq.SortedArrays;
+import library.util.algebra.strategy.SemiRingStrategy;
 
 public class Intervals{
+	
+	/**
+	 * 2つの区間列 {@code X}, {@code Y} の共通部分を列挙する。
+	 *
+	 * <p>各区間は {@code long[]} によって表され、{@code [a[0], a[1])} という
+	 * 半開区間として扱う。すなわち、左端を含み、右端は含まない。</p>
+	 *
+	 * <p>返り値には、{@code X} のいずれかの区間と {@code Y} のいずれかの区間が
+	 * 正の長さで重なる部分区間 {@code [lo, hi)} が、走査順に格納される。
+	 * 端点だけが一致する場合、例えば {@code [1, 3)} と {@code [3, 5)} は
+	 * 重なっていないものとして扱われる。</p>
+	 *
+	 * <h3>前提条件</h3>
+	 * <ul>
+	 *   <li>{@code X}, {@code Y} は {@code null} でない。</li>
+	 *   <li>各要素 {@code a} は長さ2以上の {@code long[]} である。</li>
+	 *   <li>各区間は空でなく、{@code a[0] < a[1]} を満たす。</li>
+	 *   <li>各リスト内の区間は左端の昇順に並んでいる。</li>
+	 *   <li>通常は、各リスト内の区間同士は互いに重ならないことを想定している。</li>
+	 * </ul>
+	 *
+	 * <p>これらの前提を満たさない場合、返り値は未定義であり、
+	 * 特に空区間 {@code [a, a)} が含まれると正しく終了しない可能性がある。</p>
+	 *
+	 * @param X 1つ目の区間列
+	 * @param Y 2つ目の区間列
+	 * @return {@code X} と {@code Y} の共通部分を表す半開区間のリスト
+	 *
+	 * @implNote 入力リストおよび入力区間配列は変更しない。
+	 *           返り値の各区間は新しい {@code long[]} として生成される。
+	 *           計算量は {@code O(X.size() + Y.size())}。
+	 */
+	public static ArrayList<long[]> overlaps(ArrayList<long[]> X, ArrayList<long[]> Y) {
+		ArrayList<long[]> ret=new ArrayList<long[]>();
+		int i=0;
+		int j=0;
+		while(i<X.size() && j<Y.size()) {
+			while(j < Y.size() && Y.get(j)[1] <= X.get(i)[0]) ++j;
+			if(j==Y.size())break;
+			if(i==X.size())break;
+			if(X.get(i)[1] <= Y.get(j)[0]) {
+				++i;
+				continue;
+			}
+			long lo=Math.max(X.get(i)[0], Y.get(j)[0]);
+			long hi=Math.min(X.get(i)[1], Y.get(j)[1]);
+			if(lo==hi)continue;
+			ret.add(new long[] {lo, hi});
+			if(Y.get(j)[0] <= X.get(i)[0] && X.get(i)[1] <= Y.get(j)[1]) {
+				++i;
+				continue;
+			}
+			if(X.get(i)[0] <= Y.get(j)[0] && Y.get(j)[1] <= X.get(i)[1]) {
+				++j;
+				continue;
+			}
+			if(X.get(i)[0] <= Y.get(j)[0])++i;
+			else ++j;
+		}
+		return ret;
+	}
+	
+	/**
+	 * 半開区間 {@code [a, b)} を表す区間列をマージする。
+	 *
+	 * <p>各区間は {@code new long[] {a, b}} の形で与えられ、
+	 * {@code [0]} が左端 {@code a}、{@code [1]} が右端 {@code b} を表す。
+	 *
+	 * <p>このメソッドは入力リストを辞書順にソートしたうえで、
+	 * 重なっている区間、または隙間なく接している区間を 1 つの区間にまとめる。
+	 *
+	 * <p>例えば {@code [1, 2)} と {@code [2, 3)} は隙間なく接しているため、
+	 * {@code [1, 3)} にマージされる。
+	 *
+	 * <p>注意: このメソッドは入力リスト {@code list} をその場でソートするため、
+	 * 引数の順序を保持しない。
+	 *
+	 * @param list 半開区間 {@code [a, b)} のリスト
+	 * @return ソート後、重複または隙間なく接する区間をマージしたリスト
+	 */
+	public static ArrayList<long[]> merge(ArrayList<long[]> list) {
+		ArrayList<long[]> ret=new ArrayList<long[]>();
+		Collections.sort(list, (x, y) -> Arrays.compare(x, y));
+		for (int i = 0; i < list.size(); i++) {
+			long t=list.get(i)[1];
+			int j=i;
+			while(j+1<list.size() && hasOverlap(list.get(i)[0], t+1, list.get(j+1)[0], list.get(j+1)[1]+1)) {
+				++j;
+				t=Math.max(t, list.get(j)[1]);
+			}
+			ret.add(new long[] {list.get(i)[0], t});
+			i=j;
+		}
+		
+		return ret;
+	}
+
+	/**
+	 * 与えられた半開区間の集合の中から、他の区間を部分集合として含まない極小な半開区間 (inclusion minimal intervals) のリストを返す。
+	 *
+	 * <p>半開区間 [A, B) が [C, D) に含まれる ([A, B) ⊆ [C, D)) とは、
+	 * C ≤ A かつ B ≤ D であることを定義とする。
+	 * [C, D) が別の区間 [A, B) を含むとき、[C, D) は極小ではないため破棄される。
+	 * 入力に重複する区間が存在する場合、そのうち1つのみが極小な区間として残る。
+	 * 空区間（L ≥ R）は極小な区間の計算から除外される。</p>
+	 *
+	 * @param list 半開区間 [L, R) を表す long[] のリスト。各要素は list.get(i)[0] = L, list.get(i)[1] = R。
+	 * @return 極小な区間のリスト（L の昇順、等しい場合は R の昇順にソートされている）
+	 * @complexity O(N log N)
+	 */
+	// 未テスト
+	public static ArrayList<long[]> inclusionMinimalIntervals(ArrayList<long[]> list) {
+		if (list == null) return new ArrayList<>();
+		ArrayList<long[]> valid = new ArrayList<>();
+		for (long[] interval : list) {
+			if (interval != null && interval.length >= 2 && interval[0] < interval[1]) {
+				valid.add(interval);
+			}
+		}
+		valid.sort((x, y) -> {
+			int cmp = Long.compare(x[1], y[1]); // Rの昇順
+			if (cmp != 0) return cmp;
+			return Long.compare(y[0], x[0]); // Lの降順
+		});
+		ArrayList<long[]> temp = new ArrayList<>();
+		boolean hasMaxL = false;
+		long maxL = 0;
+		for (int i = 0; i < valid.size(); i++) {
+			long[] interval = valid.get(i);
+			if (!hasMaxL || interval[0] > maxL) {
+				temp.add(interval);
+				maxL = interval[0];
+				hasMaxL = true;
+			}
+		}
+		return temp;
+	}
+
+	/**
+	 * 与えられた半開区間の集合 [L[i], R[i]) のうち、包含関係に関して極小な半開区間 (inclusion minimal intervals) のリストを返す。
+	 *
+	 * <p>半開区間 [A, B) が [C, D) に含まれる ([A, B) ⊆ [C, D)) とは、
+	 * C ≤ A かつ B ≤ D であることを定義とする。
+	 * [C, D) が別の区間 [A, B) を含むとき、[C, D) は極小ではないため破棄される。
+	 * 入力に重複する区間が存在する場合、そのうち1つのみが極小な区間として残る。
+	 * 空区間（L ≥ R）は極小な区間の計算から除外される。</p>
+	 *
+	 * @param L 各区間の左端
+	 * @param R 各区間の右端
+	 * @return 極小な区間のリスト
+	 * @complexity O(N log N)
+	 */
+	// 未テスト
+	public static ArrayList<long[]> inclusionMinimalIntervals(long[] L, long[] R) {
+		if (L == null || R == null) return new ArrayList<>();
+		if (L.length != R.length) {
+			throw new IllegalArgumentException("L and R must have the same length.");
+		}
+		int n = L.length;
+		ArrayList<long[]> list = new ArrayList<>(n);
+		for (int i = 0; i < n; i++) {
+			list.add(new long[]{L[i], R[i]});
+		}
+		return inclusionMinimalIntervals(list);
+	}
+
+	/**
+	 * 与えられた半開区間の集合 [L[i], R[i]) のうち、包含関係に関して極小な半開区間 (inclusion minimal intervals) のリストを返す。
+	 *
+	 * <p>半開区間 [A, B) が [C, D) に含まれる ([A, B) ⊆ [C, D)) とは、
+	 * C ≤ A かつ B ≤ D であることを定義とする。
+	 * [C, D) が別の区間 [A, B) を含むとき、[C, D) は極小ではないため破棄される。
+	 * 入力に重複する区間が存在する場合、そのうち1つのみが極小な区間として残る。
+	 * 空区間（L ≥ R）は極小な区間の計算から除外される。</p>
+	 *
+	 * @param L 各区間の左端
+	 * @param R 各区間の右端
+	 * @return 極小な区間のリスト
+	 * @complexity O(N log N)
+	 */
+	// 未テスト
+	public static ArrayList<long[]> inclusionMinimalIntervals(int[] L, int[] R) {
+		if (L == null || R == null) return new ArrayList<>();
+		if (L.length != R.length) {
+			throw new IllegalArgumentException("L and R must have the same length.");
+		}
+		int n = L.length;
+		ArrayList<long[]> list = new ArrayList<>(n);
+		for (int i = 0; i < n; i++) {
+			list.add(new long[]{L[i], R[i]});
+		}
+		return inclusionMinimalIntervals(list);
+	}
 	
 	/**
 	 * 半開区間で表された区間グラフの彩色多項式を mod で評価する。
@@ -114,6 +308,30 @@ public class Intervals{
 			for (int j = 0; j < i; j++) {
 				d[i]=Math.min(d[i], d[j]+f.cost(j, i));
 			}
+		}
+		return d[n];
+	}
+
+	/**
+	 * d[0] = sr.one(), d[i] = Σ_(0 ≤ j < i) d[j] * f.cost(j, i) として d[n] を返す。
+	 * 和と積は {@code sr} の演算とする。
+	 * <p>計算量: O(n^2) 回の {@code add}、{@code mul}、{@code cost}。</p>
+	 * // 未テスト
+	 * @param sr 和・積・零元・単位元を定める半環戦略
+	 * @param f 遷移ごとの値 f.cost(j, i)
+	 * @param n DP の終端添字。n ≥ 0
+	 * @return d[n]
+	 */
+	public static <T> T partitionNaive(SemiRingStrategy<T> sr, java.util.function.BiFunction<Integer, Integer, T> f, int n) {
+		T[] d = (T[]) new Object[n + 1];
+		Arrays.fill(d, sr.zero());
+		d[0] = sr.one();
+		for (int i = 1; i <= n; i++) {
+			T sum = sr.zero();
+			for (int j = 0; j < i; j++) {
+				sum = sr.add(sum, sr.mul(d[j], f.apply(j, i)));
+			}
+			d[i] = sum;
 		}
 		return d[n];
 	}
@@ -316,198 +534,7 @@ public class Intervals{
 		return dp[n];
 	}
 	
-	/**
-	 * 2つの区間列 {@code X}, {@code Y} の共通部分を列挙する。
-	 *
-	 * <p>各区間は {@code long[]} によって表され、{@code [a[0], a[1])} という
-	 * 半開区間として扱う。すなわち、左端を含み、右端は含まない。</p>
-	 *
-	 * <p>返り値には、{@code X} のいずれかの区間と {@code Y} のいずれかの区間が
-	 * 正の長さで重なる部分区間 {@code [lo, hi)} が、走査順に格納される。
-	 * 端点だけが一致する場合、例えば {@code [1, 3)} と {@code [3, 5)} は
-	 * 重なっていないものとして扱われる。</p>
-	 *
-	 * <h3>前提条件</h3>
-	 * <ul>
-	 *   <li>{@code X}, {@code Y} は {@code null} でない。</li>
-	 *   <li>各要素 {@code a} は長さ2以上の {@code long[]} である。</li>
-	 *   <li>各区間は空でなく、{@code a[0] < a[1]} を満たす。</li>
-	 *   <li>各リスト内の区間は左端の昇順に並んでいる。</li>
-	 *   <li>通常は、各リスト内の区間同士は互いに重ならないことを想定している。</li>
-	 * </ul>
-	 *
-	 * <p>これらの前提を満たさない場合、返り値は未定義であり、
-	 * 特に空区間 {@code [a, a)} が含まれると正しく終了しない可能性がある。</p>
-	 *
-	 * @param X 1つ目の区間列
-	 * @param Y 2つ目の区間列
-	 * @return {@code X} と {@code Y} の共通部分を表す半開区間のリスト
-	 *
-	 * @implNote 入力リストおよび入力区間配列は変更しない。
-	 *           返り値の各区間は新しい {@code long[]} として生成される。
-	 *           計算量は {@code O(X.size() + Y.size())}。
-	 */
-	public static ArrayList<long[]> overlaps(ArrayList<long[]> X, ArrayList<long[]> Y) {
-		ArrayList<long[]> ret=new ArrayList<long[]>();
-		int i=0;
-		int j=0;
-		while(i<X.size() && j<Y.size()) {
-			while(j < Y.size() && Y.get(j)[1] <= X.get(i)[0]) ++j;
-			if(j==Y.size())break;
-			if(i==X.size())break;
-			if(X.get(i)[1] <= Y.get(j)[0]) {
-				++i;
-				continue;
-			}
-			long lo=Math.max(X.get(i)[0], Y.get(j)[0]);
-			long hi=Math.min(X.get(i)[1], Y.get(j)[1]);
-			if(lo==hi)continue;
-			ret.add(new long[] {lo, hi});
-			if(Y.get(j)[0] <= X.get(i)[0] && X.get(i)[1] <= Y.get(j)[1]) {
-				++i;
-				continue;
-			}
-			if(X.get(i)[0] <= Y.get(j)[0] && Y.get(j)[1] <= X.get(i)[1]) {
-				++j;
-				continue;
-			}
-			if(X.get(i)[0] <= Y.get(j)[0])++i;
-			else ++j;
-		}
-		return ret;
-	}
-	
-	/**
-	 * 半開区間 {@code [a, b)} を表す区間列をマージする。
-	 *
-	 * <p>各区間は {@code new long[] {a, b}} の形で与えられ、
-	 * {@code [0]} が左端 {@code a}、{@code [1]} が右端 {@code b} を表す。
-	 *
-	 * <p>このメソッドは入力リストを辞書順にソートしたうえで、
-	 * 重なっている区間、または隙間なく接している区間を 1 つの区間にまとめる。
-	 *
-	 * <p>例えば {@code [1, 2)} と {@code [2, 3)} は隙間なく接しているため、
-	 * {@code [1, 3)} にマージされる。
-	 *
-	 * <p>注意: このメソッドは入力リスト {@code list} をその場でソートするため、
-	 * 引数の順序を保持しない。
-	 *
-	 * @param list 半開区間 {@code [a, b)} のリスト
-	 * @return ソート後、重複または隙間なく接する区間をマージしたリスト
-	 */
-	public static ArrayList<long[]> merge(ArrayList<long[]> list) {
-		ArrayList<long[]> ret=new ArrayList<long[]>();
-		Collections.sort(list, (x, y) -> Arrays.compare(x, y));
-		for (int i = 0; i < list.size(); i++) {
-			long t=list.get(i)[1];
-			int j=i;
-			while(j+1<list.size() && hasOverlap(list.get(i)[0], t+1, list.get(j+1)[0], list.get(j+1)[1]+1)) {
-				++j;
-				t=Math.max(t, list.get(j)[1]);
-			}
-			ret.add(new long[] {list.get(i)[0], t});
-			i=j;
-		}
-		
-		return ret;
-	}
 
-	/**
-	 * 与えられた半開区間の集合の中から、他の区間を部分集合として含まない極小な半開区間 (inclusion minimal intervals) のリストを返す。
-	 *
-	 * <p>半開区間 [A, B) が [C, D) に含まれる ([A, B) ⊆ [C, D)) とは、
-	 * C ≤ A かつ B ≤ D であることを定義とする。
-	 * [C, D) が別の区間 [A, B) を含むとき、[C, D) は極小ではないため破棄される。
-	 * 入力に重複する区間が存在する場合、そのうち1つのみが極小な区間として残る。
-	 * 空区間（L ≥ R）は極小な区間の計算から除外される。</p>
-	 *
-	 * @param list 半開区間 [L, R) を表す long[] のリスト。各要素は list.get(i)[0] = L, list.get(i)[1] = R。
-	 * @return 極小な区間のリスト（L の昇順、等しい場合は R の昇順にソートされている）
-	 * @complexity O(N log N)
-	 */
-	// 未テスト
-	public static ArrayList<long[]> inclusionMinimalIntervals(ArrayList<long[]> list) {
-		if (list == null) return new ArrayList<>();
-		ArrayList<long[]> valid = new ArrayList<>();
-		for (long[] interval : list) {
-			if (interval != null && interval.length >= 2 && interval[0] < interval[1]) {
-				valid.add(interval);
-			}
-		}
-		valid.sort((x, y) -> {
-			int cmp = Long.compare(x[1], y[1]); // Rの昇順
-			if (cmp != 0) return cmp;
-			return Long.compare(y[0], x[0]); // Lの降順
-		});
-		ArrayList<long[]> temp = new ArrayList<>();
-		boolean hasMaxL = false;
-		long maxL = 0;
-		for (int i = 0; i < valid.size(); i++) {
-			long[] interval = valid.get(i);
-			if (!hasMaxL || interval[0] > maxL) {
-				temp.add(interval);
-				maxL = interval[0];
-				hasMaxL = true;
-			}
-		}
-		return temp;
-	}
-
-	/**
-	 * 与えられた半開区間の集合 [L[i], R[i]) のうち、包含関係に関して極小な半開区間 (inclusion minimal intervals) のリストを返す。
-	 *
-	 * <p>半開区間 [A, B) が [C, D) に含まれる ([A, B) ⊆ [C, D)) とは、
-	 * C ≤ A かつ B ≤ D であることを定義とする。
-	 * [C, D) が別の区間 [A, B) を含むとき、[C, D) は極小ではないため破棄される。
-	 * 入力に重複する区間が存在する場合、そのうち1つのみが極小な区間として残る。
-	 * 空区間（L ≥ R）は極小な区間の計算から除外される。</p>
-	 *
-	 * @param L 各区間の左端
-	 * @param R 各区間の右端
-	 * @return 極小な区間のリスト
-	 * @complexity O(N log N)
-	 */
-	// 未テスト
-	public static ArrayList<long[]> inclusionMinimalIntervals(long[] L, long[] R) {
-		if (L == null || R == null) return new ArrayList<>();
-		if (L.length != R.length) {
-			throw new IllegalArgumentException("L and R must have the same length.");
-		}
-		int n = L.length;
-		ArrayList<long[]> list = new ArrayList<>(n);
-		for (int i = 0; i < n; i++) {
-			list.add(new long[]{L[i], R[i]});
-		}
-		return inclusionMinimalIntervals(list);
-	}
-
-	/**
-	 * 与えられた半開区間の集合 [L[i], R[i]) のうち、包含関係に関して極小な半開区間 (inclusion minimal intervals) のリストを返す。
-	 *
-	 * <p>半開区間 [A, B) が [C, D) に含まれる ([A, B) ⊆ [C, D)) とは、
-	 * C ≤ A かつ B ≤ D であることを定義とする。
-	 * [C, D) が別の区間 [A, B) を含むとき、[C, D) は極小ではないため破棄される。
-	 * 入力に重複する区間が存在する場合、そのうち1つのみが極小な区間として残る。
-	 * 空区間（L ≥ R）は極小な区間の計算から除外される。</p>
-	 *
-	 * @param L 各区間の左端
-	 * @param R 各区間の右端
-	 * @return 極小な区間のリスト
-	 * @complexity O(N log N)
-	 */
-	// 未テスト
-	public static ArrayList<long[]> inclusionMinimalIntervals(int[] L, int[] R) {
-		if (L == null || R == null) return new ArrayList<>();
-		if (L.length != R.length) {
-			throw new IllegalArgumentException("L and R must have the same length.");
-		}
-		int n = L.length;
-		ArrayList<long[]> list = new ArrayList<>(n);
-		for (int i = 0; i < n; i++) {
-			list.add(new long[]{L[i], R[i]});
-		}
-		return inclusionMinimalIntervals(list);
-	}
 	
 	
 	/**
@@ -658,21 +685,31 @@ public class Intervals{
         return C;
     }
 
-	/**
-	 * [0, N) から 互いに隣接しない (non-adjacent) 半開区間 [a_(2i), a_(2i+1)) を選ぶ。
-	 * ここで、選び方 S の重みは、各区間 w の重み f(w) の積 prod_(w in S) f(w) と定義される。
-	 *
-	 * <p>隣接しないとは、すべての i に対して a_(2i+1) < a_(2i+2) を満たすことを意味する。</p>
-	 *
-	 * <p>計算量: O(N^2) 回の半環（SemiRing）演算。</p>
-	 * // 未テスト
-	 *
-	 * @param <T> 区間重みの代数的構造の型
-	 * @param N 区間の右端の最大値
-	 * @param f 各区間 [L, R) に対する重みを返す関数 (L < R)
-	 * @param sr 半環のストラテジー（和・積・単位元を定義する）
-	 * @return 
-	 */
+    /**
+     * {@code [0, N)} から、互いに交わらず隣接もしない半開区間をいくつか選ぶ方法すべてについて、
+     * 区間の重みの積の総和を返す。
+     *
+     * <p>隣接しないとは、選んだどの2区間の間にも長さ1以上の隙間があることをいう。
+     * たとえば {@code [0, 2)} と {@code [3, 5)} は同時に選べるが、
+     * {@code [0, 2)} と {@code [2, 5)} は同時に選べない。</p>
+     *
+     * <p>1つの選び方の重みは、選んだ各区間 {@code [L, R)} の重み {@code f(L, R)} を
+     * 左の区間から順に掛けた値である (乗法は可換でなくてもよい)。
+     * 何も選ばない場合も1通りと数え、その重みは乗法単位元とする。</p>
+     *
+     * <p>計算量: 半環の演算は {@code O(N^2)} 回。
+     * {@code f} の呼び出しは {@code N(N+1)/2} 回。
+     * 追加の記憶領域は、{@code T} の値 {@code O(N)} 個分。</p>
+     *
+     * <p>未テスト。</p>
+     *
+     * @param <T> 半環の要素の型
+     * @param N 全体の区間 {@code [0, N)} の右端 ({@code N >= 0})
+     * @param f {@code f.apply(L, R)} で区間 {@code [L, R)} の重みを返す関数
+     *          ({@code 0 <= L < R <= N})
+     * @param sr 加法、乗法、乗法単位元を定義する半環
+     * @return すべての選び方の重みの総和
+     */
 	@SuppressWarnings("unchecked")
 	public static <T> T sumOfNonAdjacentIntervalProducts(
 			int N,
@@ -680,9 +717,8 @@ public class Intervals{
 			library.util.algebra.strategy.SemiRingStrategy<T> sr
 	) {
 		T[] dp = (T[]) new Object[N + 2];
-		for (int i = 0; i <= N + 1; i++) {
-			dp[i] = sr.one();
-		}
+		dp[0] = sr.one();
+		dp[1] = sr.one();
 		//dp[i] = [0, i-1) まで選んだ
 		for (int i = 1; i <= N; i++) {
 			T sum = dp[i];

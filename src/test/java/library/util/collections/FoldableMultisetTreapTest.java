@@ -14,7 +14,7 @@ public class FoldableMultisetTreapTest {
     // 未テスト
     @Test
     void updatesAndCopy() {
-        var set = new FoldableMultisetTreap<Integer, Long>(Long::sum, 0L, Integer::longValue);
+        var set = new FoldMultisetTreap<Integer, Long>(Long::sum, 0L, Integer::longValue);
         assertTrue(set.isEmpty());
         assertEquals(0L, set.allFold());
         assertNull(set.pollFirst());
@@ -54,7 +54,7 @@ public class FoldableMultisetTreapTest {
     // 未テスト
     @Test
     void orderedFolds() {
-        var set = new FoldableMultisetTreap<Integer, String>(String::concat, "", Object::toString);
+        var set = new FoldMultisetTreap<Integer, String>(String::concat, "", Object::toString);
         set.add(3, 2);
         set.add(1, 3);
         set.add(2, 4);
@@ -81,7 +81,7 @@ public class FoldableMultisetTreapTest {
     // 未テスト
     @Test
     void comparatorAndRanks() {
-        var set = new FoldableMultisetTreap<Integer, String>(Comparator.reverseOrder(),
+        var set = new FoldMultisetTreap<Integer, String>(Comparator.reverseOrder(),
                 String::concat, "", Object::toString);
         set.add(1, 2);
         set.add(3, 3);
@@ -114,7 +114,7 @@ public class FoldableMultisetTreapTest {
     // 未テスト
     @Test
     void comparatorEquivalentKeys() {
-        var set = new FoldableMultisetTreap<String, Long>(String.CASE_INSENSITIVE_ORDER,
+        var set = new FoldMultisetTreap<String, Long>(String.CASE_INSENSITIVE_ORDER,
                 Long::sum, 0L, key -> (long) key.length());
         set.add("Ab", 2);
         set.add("aB", 3);
@@ -130,7 +130,7 @@ public class FoldableMultisetTreapTest {
     // 未テスト
     @Test
     void longMultiplicity() {
-        var set = new FoldableMultisetTreap<Integer, Long>(Long::sum, 0L, key -> 1L);
+        var set = new FoldMultisetTreap<Integer, Long>(Long::sum, 0L, key -> 1L);
         set.add(1, Long.MAX_VALUE - 2);
         set.add(2, 2);
         assertEquals(Long.MAX_VALUE, set.size());
@@ -156,7 +156,7 @@ public class FoldableMultisetTreapTest {
     // 未テスト
     @Test
     void invalidOperations() {
-        var set = new FoldableMultisetTreap<Integer, Long>(Long::sum, 0L, Integer::longValue);
+        var set = new FoldMultisetTreap<Integer, Long>(Long::sum, 0L, Integer::longValue);
         assertEquals(0L, set.foldByIndex(0, 0));
         assertTrue(set.remove(1, 0));
         set.add(1, 2);
@@ -180,7 +180,7 @@ public class FoldableMultisetTreapTest {
     @Test
     void mixedOperationsAgainstReference() {
         Random random = new Random(20261001);
-        var set = new FoldableMultisetTreap<Integer, String>(String::concat, "", key -> "[" + key + "]");
+        var set = new FoldMultisetTreap<Integer, String>(String::concat, "", key -> "[" + key + "]");
         TreeMap<Integer, Long> reference = new TreeMap<>();
         for (int step = 0; step < 600; step++) {
             int key = random.nextInt(21) - 10;
